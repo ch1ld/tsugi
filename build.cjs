@@ -1,0 +1,10 @@
+// Bundle the offline version using only Node built-ins.
+const fs = require('node:fs')
+const read = file => fs.readFileSync(file, 'utf8')
+const html = read('index.html')
+  .replace(/<link rel="stylesheet" href="style.css"\s*\/?>/, () => '<style>\n' + read('style.css') + '</style>')
+  .replace(/<script src="(\w+\.js)"><\/script>/g, (_, file) => '<script>\n' + read(file) + '</script>')
+if (html.includes('script src=') || html.includes('rel="stylesheet"')) throw Error('Unbundled assets')
+fs.mkdirSync('dist', { recursive: true })
+fs.writeFileSync('dist/tsugi.html', '<!--\n' + read('LICENSE') + '\n-->\n' + html)
+console.log('dist/tsugi.html')

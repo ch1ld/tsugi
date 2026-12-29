@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#f6f8f4" />
+    <title>tsugi · Git 岛屿冒险</title>
+    <link rel="stylesheet" href="style.css" />
+    <link id="favicon" rel="icon" />
+  </head>
+  <body>
+    <header>
+      <div class="bar">
+        <button id="brand" data-act="about"><img id="logo" alt="" />tsugi</button>
+        <nav>
+          <button data-act="missions"><i data-i="flag"></i>关卡挑战</button>
+          <button data-act="sandbox"><i data-i="box"></i>自由沙盒</button>
+          <button data-act="manual"><i data-i="book"></i>命令图鉴</button>
+        </nav>
+        <div class="tools">
+          <button id="saved" data-act="save"></button><span class="rule"></span>
+          <button data-act="save" title="导入与导出" aria-label="导入与导出">
+            <i data-i="download"></i>
+          </button>
+          <button data-act="settings" title="设置" aria-label="设置"><i data-i="settings"></i></button>
+        </div>
+      </div>
+    </header>
+    <main>
+      <section id="left">
+        <div id="sea">
+          <div id="decor"></div>
+          <div id="world"></div>
+          <div id="fx" aria-live="polite"></div>
+          <div class="toolbar top">
+            <div class="group views">
+              <button data-act="local"><i data-i="monitor"></i>本地</button
+              ><button data-act="remote"><i data-i="cloud"></i>远端<span id="ping"></span></button>
+            </div>
+            <div class="group history">
+              <button data-act="undo" title="撤销 Ctrl Z" aria-label="撤销"><i data-i="undo"></i></button
+              ><button data-act="redo" title="重做 Ctrl Y" aria-label="重做"><i data-i="redo"></i></button
+              ><span class="rule"></span
+              ><button data-act="timeline" title="时光回溯" aria-label="时光回溯">
+                <i data-i="history"></i>
+              </button>
+            </div>
+          </div>
+          <div class="toolbar bottom">
+            <div class="group zoom">
+              <button data-act="minus" aria-label="缩小"><i data-i="minus"></i></button
+              ><button data-act="fit" title="适应画布" id="scale"></button
+              ><button data-act="plus" aria-label="放大"><i data-i="plus"></i></button
+              ><span class="rule"></span
+              ><button data-act="fullscreen" title="全屏海图" aria-label="全屏海图">
+                <i data-i="expand"></i>
+              </button>
+            </div>
+            <img id="compass" alt="" />
+          </div>
+        </div>
+        <section id="terminal">
+          <div class="termbar">
+            <button data-act="toggle"><i data-i="terminal"></i>终端</button><span class="rule"></span
+            ><span id="where"></span>
+            <div class="grow"></div>
+            <button data-act="clear" title="清空终端" aria-label="清空终端"><i data-i="trash"></i></button
+            ><button id="collapse" data-act="toggle" aria-label="折叠或展开终端"></button>
+          </div>
+          <div id="output" aria-live="polite"></div>
+          <form id="prompt">
+            <span>❯</span
+            ><input
+              id="cmd"
+              aria-label="输入命令"
+              placeholder="输入 Git 命令，按 Enter 执行…"
+              spellcheck="false"
+              autocomplete="off"
+              autocapitalize="off"
+            /><button title="执行命令" aria-label="执行命令"><i data-i="enter"></i></button>
+          </form>
+        </section>
+      </section>
+      <aside>
+        <section class="panel" id="mission"></section>
+        <section class="panel" id="repo"></section>
+      </aside>
+    </main>
+    <dialog id="dialog"></dialog>
+    <input type="file" id="import" accept=".json,application/json" hidden />
+    <script src="git.js"></script>
+    <script src="art.js"></script>
+    <script src="game.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
