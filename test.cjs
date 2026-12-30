@@ -3,6 +3,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const Git = (global.Git = require('./git.js'))
 const Game = require('./game.js')
+const AudioEngine = require('./sound.js')
 const { exec, seed, tip, tree, resolve, ancestors } = Git
 function run(s, ...commands) {
   for (const cmd of commands) {
@@ -12,6 +13,78 @@ function run(s, ...commands) {
   }
   return s
 }
+test('音效优先表达操作结果，区分合并、快进、冲突和推送失败', () => {
+  const sound = (scene, command) => AudioEngine.effect(command, exec(seed(scene), command))
+  assert.equal(sound('merge', 'git merge feature'), 'merge')
+  assert.equal(sound('ff', 'git merge feature'), 'redo')
+  assert.equal(sound('conflict', 'git merge feature'), 'conflict')
+  assert.equal(sound('pull', 'git push'), 'error')
+  assert.equal(sound('pull', 'git push --force'), 'force')
+  assert.equal(sound('rebase', 'git rebase main'), 'rebase')
+  assert.equal(sound('basic', 'git push'), 'push')
+  assert.equal(sound('basic', 'git reset --soft HEAD^'), 'soft')
+  assert.equal(sound('basic', 'git reset HEAD^'), 'reset')
+  assert.equal(sound('basic', 'git reset --hard HEAD^'), 'hard')
+})
+test('配乐循环与所有音效的调度参数有效', () => {
+  const starts = [],
+    stops = []
+  const param = {
+    setValueAtTime: check,
+    linearRampToValueAtTime: check,
+    exponentialRampToValueAtTime: check,
+    cancelScheduledValues: check,
+    setTargetAtTime: check,
+  }
+  function check(...args) {
+    assert.ok(args.every(Number.isFinite))
+  }
+  const node = () => ({
+    connect(next) {
+      return next
+    },
+    setPeriodicWave() {},
+    gain: param,
+    pan: param,
+    frequency: param,
+    Q: param,
+    delayTime: param,
+    threshold: param,
+    knee: param,
+    ratio: param,
+    release: param,
+    start(t) {
+      check(t)
+      starts.push(t)
+    },
+    stop(t) {
+      check(t)
+      stops.push(t)
+    },
+  })
+  const ctx = {
+    sampleRate: 8000,
+    currentTime: 0,
+    createDynamicsCompressor: node,
+    createGain: node,
+    createDelay: node,
+    createPeriodicWave: node,
+    createStereoPanner: node,
+    createOscillator: node,
+    createBufferSource: node,
+    createBiquadFilter: node,
+    createBuffer: () => ({ getChannelData: () => new Float32Array(32000) }),
+  }
+  const mix = AudioEngine.create(ctx)
+  assert.equal(AudioEngine.steps * AudioEngine.interval, 80)
+  for (let i = 0; i < AudioEngine.steps * 2; i++) mix.step(i % AudioEngine.steps, i * AudioEngine.interval)
+  for (const name of ['tap', 'merge', 'win', 'error', 'undo', 'redo', 'sail', 'crew', 'conflict', 'force'])
+    mix.cue(name)
+  for (const name of Object.keys(Git.flags)) mix.cue(AudioEngine.effect('git ' + name, { out: '' }))
+  assert.ok(starts.length > 1000)
+  assert.equal(starts.length, stops.length)
+  assert.ok(starts.every((t, i) => stops[i] > t && stops[i] - t < 4))
+})
 for (const [id, l] of Game.lessons.entries()) {
   test(l.title + ' · 通关与确定性回放', () => {
     const lane = Game.start(id)

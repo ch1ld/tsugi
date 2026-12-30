@@ -1304,3 +1304,51 @@ body.full #sea .toolbar {
 #mission p {
   overflow-wrap: anywhere;
 }
+
+#mute[aria-pressed='true'] {
+  color: #816443;
+  background: #fff2db;
+}
+.mixer {
+  padding: 12px 18px 16px;
+  border-radius: 14px;
+  background: #f1f8f6;
+  margin-bottom: 18px;
+}
+.mixer h3 {
+  font-size: 16px;
+}
+#sound-toggle {
+  color: var(--sea);
+  font-size: 14px;
+}
+.content .mixer label {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 4.5em 1fr 3em;
+  gap: 12px;
+  font-size: 14px;
+  margin-block: 7px;
+}
+.content .mixer input {
+  margin: 0;
+  padding: 0;
+  height: 27px;
+  min-width: 0;
+  accent-color: var(--sea);
+  cursor: pointer;
+}
+.mixer output {
+  font: 600 14px var(--mono);
+  text-align: right;
+}
+.mix-note {
+  font-size: 13px;
+  color: #536d79;
+  margin-top: 13px;
+}
+@media (max-width: 385px) {
+  .tools #saved {
+    display: none;
+  }
+}

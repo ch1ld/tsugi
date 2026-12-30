@@ -9,6 +9,8 @@ const esc = (v) =>
     .replaceAll("'", '&#39;')
 const fmt = (v) => esc(v).replace(/`([^`]+)`/g, '<code>$1</code>')
 const icons = {
+  speaker: 'M3 9h4l5-5v16l-5-5H3zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14',
+  silent: 'M3 9h4l5-5v16l-5-5H3zM16 9l6 6m0-6-6 6',
   flag: 'M5 22V4c5-6 9 5 15-1v12c-6 6-10-5-15 0',
   box: 'M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M8 5l9 5',
   book: 'M12 6C9 3 5 3 2 4v15c4-1 7-1 10 1 3-2 6-2 10-1V4c-4-1-7-1-10 2v14',
@@ -596,16 +598,19 @@ function run(cmd) {
   cmd = cmd.trim()
   if (!cmd) return
   if (cmd === 'clear') {
+    Sound.cue('close')
     clearAt = lane.cursor
     term()
     $('#output').replaceChildren()
     return
   }
   if (cmd === 'help') {
+    Sound.cue('open')
     manual()
     return
   }
   if (lane.cursor >= 500 || cmd.length > 16384 || JSON.stringify(data).length + cmd.length > 1430000) {
+    Sound.cue('error')
     toast('达到航程容量，请导出存档后重开场景。', 'bad')
     return
   }
@@ -613,10 +618,12 @@ function run(cmd) {
   try {
     next = Game.advance(lane, frame, cmd)
   } catch (e) {
+    Sound.cue('error')
     toast(e.message, 'bad')
     return
   }
   if (next.plan) {
+    Sound.cue('open')
     modal(
       '交互式变基',
       '<p>每行对应一次提交，可以调整顺序。保留用 pick，改说明用 reword，丢弃用 drop。squash 会与上一条合并，fixup 同时丢弃本条说明。</p><form id="todo"><textarea aria-label="变基计划">' +
@@ -635,6 +642,7 @@ function run(cmd) {
   lane.events.splice(lane.cursor, Infinity, cmd)
   frames.splice(++lane.cursor, Infinity, next)
   const complete = next.step !== old.step && next.step === lessons[lane.id]?.steps.length
+  Sound.command(cmd, next, complete)
   if (complete && !data.done.includes(lane.id)) data.done.push(lane.id)
   if (cmd === '@crew' || next.out.includes('强推覆盖')) remote = true
   else if (!/^git (push|remote|fetch)/.test(cmd)) remote = false
@@ -950,6 +958,7 @@ function quote(v) {
 }
 function jump(i) {
   if (i < 0 || i > lane.events.length) return
+  Sound.cue(i < lane.cursor ? 'undo' : 'redo')
   lane.cursor = i
   clearAt = 0
   fit()
@@ -957,6 +966,7 @@ function jump(i) {
   toast('时间线 · ' + i + ' / ' + lane.events.length + '　' + (tip(s) || '空仓库'))
 }
 function switchTo(mode, newLane) {
+  Sound.cue('sail')
   if (newLane) data[mode] = newLane
   data.mode = mode
   $('#cmd').value = ''
@@ -972,10 +982,49 @@ function saveMenu() {
       '</div><p>导入成功后将替换当前两种模式的存档。</p>',
   )
 }
+function updateSpeaker() {
+  const muted = Sound.prefs.muted
+  const button = $('#mute')
+  button.innerHTML = icon(muted ? 'silent' : 'speaker')
+  button.title = muted ? '开启声音' : '静音 · 在设置中调整音量'
+  button.setAttribute('aria-pressed', String(muted))
+  if ($('#sound-toggle')) $('#sound-toggle').textContent = muted ? '开启声音' : '全部静音'
+}
+updateSpeaker()
+function mixer() {
+  const rows = [
+    ['music', '背景音乐'],
+    ['fx', '操作音效'],
+    ['sea', '海浪声'],
+  ]
+  return (
+    '<section class="mixer"><div class="row"><h3>声音</h3><div class="grow"></div><button id="sound-toggle" data-act="mute"></button></div>' +
+    rows
+      .map(
+        ([k, label]) =>
+          '<label><span>' +
+          label +
+          '</span><input type="range" min="0" max="100" aria-label="' +
+          label +
+          '" data-volume="' +
+          k +
+          '" value="' +
+          Sound.prefs[k] +
+          '"><output>' +
+          Sound.prefs[k] +
+          '%</output></label>',
+      )
+      .join('') +
+    '<div class="mix-note">' +
+    (Sound.unavailable ? '此浏览器暂时无法播放音频。' : '原创配乐《顺风航线》 · 调整音量会解除静音') +
+    '</div></section>'
+  )
+}
 function settings() {
   modal(
     '设置',
-    '<div class="actions">' +
+    mixer() +
+      '<div class="actions">' +
       btn('motion', data.still ? '开启动画' : '关闭动画', 'play') +
       btn('ghosts', data.ghosts ? '隐藏旧提交' : '显示旧提交', 'history') +
       btn('toggle', data.hidden ? '展开终端' : '收起终端', 'terminal') +
@@ -984,6 +1033,16 @@ function settings() {
       btn('about', '关于 tsugi', 'book') +
       '</div>',
   )
+  updateSpeaker()
+  $$('.mixer input').forEach((input) => {
+    input.oninput = () => {
+      Sound.set(input.dataset.volume, input.valueAsNumber)
+      if (Sound.prefs.muted) Sound.set('muted', false)
+      input.nextElementSibling.textContent = input.value + '%'
+      updateSpeaker()
+    }
+    if (input.dataset.volume === 'fx') input.onchange = () => Sound.cue('commit')
+  })
 }
 function refsInfo() {
   modal(
@@ -1019,7 +1078,50 @@ function refsInfo() {
 }
 const cmdInput = $('#cmd')
 function action(a, v) {
+  if (a === 'mute') {
+    Sound.set('muted', !Sound.prefs.muted)
+    updateSpeaker()
+    Sound.cue('open')
+    if (!dialog.open)
+      toast(
+        Sound.unavailable ? '此浏览器暂时无法播放音频。' : Sound.prefs.muted ? '已静音' : '声音已开启',
+        '',
+        1000,
+      )
+    return
+  }
   if (a === 'side') return
+  if (
+    ![
+      'run',
+      'crew',
+      'undo',
+      'redo',
+      'jump',
+      'stageall',
+      'level',
+      'next',
+      'scenario',
+      'confirm',
+      'sandbox',
+      'missions',
+      'scenarios',
+      'levels',
+    ].includes(a)
+  ) {
+    const sounds = {
+      node: 'inspect',
+      file: 'file',
+      new: 'file',
+      close: 'close',
+      remote: 'switch',
+      local: 'switch',
+      settings: 'open',
+      manual: 'open',
+      timeline: 'open',
+    }
+    Sound.cue(sounds[a] || 'tap')
+  }
   if (dialog.open) dialog.close()
   switch (a) {
     case 'about':
@@ -1037,6 +1139,7 @@ function action(a, v) {
       else switchTo('sandbox')
       break
     case 'levels':
+      Sound.cue('open')
       levels()
       break
     case 'level':
@@ -1047,6 +1150,7 @@ function action(a, v) {
       else switchTo('sandbox')
       break
     case 'scenarios':
+      Sound.cue('open')
       modal(
         '沙盒场景',
         '<p>选择后将重开沙盒，关卡进度将保留。</p>' +
